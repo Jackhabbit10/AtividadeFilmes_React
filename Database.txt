@@ -1,0 +1,209 @@
+-- Criação do banco e tabelas
+drop database if exists bdcinema;
+CREATE DATABASE bdcinema;
+USE bdcinema;
+
+-- Tabelas principais
+CREATE TABLE genero (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  nome VARCHAR(80) NOT NULL UNIQUE
+);
+
+CREATE TABLE diretor (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  nome VARCHAR(120) NOT NULL
+);
+
+CREATE TABLE ator (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  nome VARCHAR(120) NOT NULL
+);
+
+CREATE TABLE filme (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  titulo VARCHAR(150) NOT NULL,
+  ano SMALLINT NOT NULL,
+  id_genero INT NOT NULL,
+  id_diretor INT NOT NULL,
+  CONSTRAINT fk_filme_genero FOREIGN KEY (id_genero) REFERENCES genero(id),
+  CONSTRAINT fk_filme_diretor FOREIGN KEY (id_diretor) REFERENCES diretor(id)
+);
+
+-- Elenco: relação N:N filme <-> ator
+CREATE TABLE elenco (
+  id_filme INT NOT NULL,
+  id_ator INT NOT NULL,
+  papel VARCHAR(150) NULL,
+  PRIMARY KEY (id_filme, id_ator),
+  CONSTRAINT fk_elenco_filme FOREIGN KEY (id_filme) REFERENCES filme(id) ON DELETE CASCADE,
+  CONSTRAINT fk_elenco_ator FOREIGN KEY (id_ator) REFERENCES ator(id) ON DELETE RESTRICT
+);
+
+-- Dados iniciais
+INSERT INTO genero (nome) VALUES ('Ação'), ('Drama'), ('Comédia');
+INSERT INTO diretor (nome) VALUES ('Patty Jenkins'), ('Christopher Nolan'), ('Greta Gerwig');
+INSERT INTO ator (nome) VALUES ('Margot Robbie'), ('Cillian Murphy'), ('Ryan Gosling');
+
+-- ============== STORED PROCEDURES =====================
+
+DELIMITER $$
+
+-- GENERO
+DROP PROCEDURE IF EXISTS sp_genero_listar $$
+CREATE PROCEDURE sp_genero_listar()
+BEGIN
+  SELECT * FROM genero ORDER BY nome;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_genero_inserir $$
+CREATE PROCEDURE sp_genero_inserir(IN p_nome VARCHAR(80))
+BEGIN
+  INSERT INTO genero(nome) VALUES (p_nome);
+  SELECT LAST_INSERT_ID() AS id;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_genero_atualizar $$
+CREATE PROCEDURE sp_genero_atualizar(IN p_id INT, IN p_nome VARCHAR(80))
+BEGIN
+  UPDATE genero SET nome = p_nome WHERE id = p_id;
+  SELECT ROW_COUNT() AS linhas;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_genero_excluir $$
+CREATE PROCEDURE sp_genero_excluir(IN p_id INT)
+BEGIN
+  DELETE FROM genero WHERE id = p_id;
+  SELECT ROW_COUNT() AS linhas;
+END $$
+
+-- DIRETOR
+DROP PROCEDURE IF EXISTS sp_diretor_listar $$
+CREATE PROCEDURE sp_diretor_listar()
+BEGIN
+  SELECT * FROM diretor ORDER BY nome;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_diretor_inserir $$
+CREATE PROCEDURE sp_diretor_inserir(IN p_nome VARCHAR(120))
+BEGIN
+  INSERT INTO diretor(nome) VALUES (p_nome);
+  SELECT LAST_INSERT_ID() AS id;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_diretor_atualizar $$
+CREATE PROCEDURE sp_diretor_atualizar(IN p_id INT, IN p_nome VARCHAR(120))
+BEGIN
+  UPDATE diretor SET nome = p_nome WHERE id = p_id;
+  SELECT ROW_COUNT() AS linhas;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_diretor_excluir $$
+CREATE PROCEDURE sp_diretor_excluir(IN p_id INT)
+BEGIN
+  DELETE FROM diretor WHERE id = p_id;
+  SELECT ROW_COUNT() AS linhas;
+END $$
+
+-- ATOR
+DROP PROCEDURE IF EXISTS sp_ator_listar $$
+CREATE PROCEDURE sp_ator_listar()
+BEGIN
+  SELECT * FROM ator ORDER BY nome;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_ator_inserir $$
+CREATE PROCEDURE sp_ator_inserir(IN p_nome VARCHAR(120))
+BEGIN
+  INSERT INTO ator(nome) VALUES (p_nome);
+  SELECT LAST_INSERT_ID() AS id;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_ator_atualizar $$
+CREATE PROCEDURE sp_ator_atualizar(IN p_id INT, IN p_nome VARCHAR(120))
+BEGIN
+  UPDATE ator SET nome = p_nome WHERE id = p_id;
+  SELECT ROW_COUNT() AS linhas;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_ator_excluir $$
+CREATE PROCEDURE sp_ator_excluir(IN p_id INT)
+BEGIN
+  DELETE FROM ator WHERE id = p_id;
+  SELECT ROW_COUNT() AS linhas;
+END $$
+
+-- FILME
+DROP PROCEDURE IF EXISTS sp_filme_listar $$
+CREATE PROCEDURE sp_filme_listar()
+BEGIN
+  SELECT f.id, f.titulo, f.ano, f.id_genero, g.nome AS genero, f.id_diretor, d.nome AS diretor
+  FROM filme f
+  JOIN genero g ON g.id = f.id_genero
+  JOIN diretor d ON d.id = f.id_diretor
+  ORDER BY f.titulo;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_filme_inserir $$
+CREATE PROCEDURE sp_filme_inserir(
+  IN p_titulo VARCHAR(150),
+  IN p_ano SMALLINT,
+  IN p_id_genero INT,
+  IN p_id_diretor INT
+)
+BEGIN
+  INSERT INTO filme(titulo, ano, id_genero, id_diretor)
+  VALUES (p_titulo, p_ano, p_id_genero, p_id_diretor);
+  SELECT LAST_INSERT_ID() AS id;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_filme_atualizar $$
+CREATE PROCEDURE sp_filme_atualizar(
+  IN p_id INT,
+  IN p_titulo VARCHAR(150),
+  IN p_ano SMALLINT,
+  IN p_id_genero INT,
+  IN p_id_diretor INT
+)
+BEGIN
+  UPDATE filme
+    SET titulo = p_titulo,
+        ano = p_ano,
+        id_genero = p_id_genero,
+        id_diretor = p_id_diretor
+  WHERE id = p_id;
+  SELECT ROW_COUNT() AS linhas;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_filme_excluir $$
+CREATE PROCEDURE sp_filme_excluir(IN p_id INT)
+BEGIN
+  DELETE FROM filme WHERE id = p_id;
+  SELECT ROW_COUNT() AS linhas;
+END $$
+
+-- ELENCO
+DROP PROCEDURE IF EXISTS sp_elenco_listar_por_filme $$
+CREATE PROCEDURE sp_elenco_listar_por_filme(IN p_id_filme INT)
+BEGIN
+  SELECT e.id_filme, e.id_ator, a.nome AS ator, e.papel
+  FROM elenco e
+  JOIN ator a ON a.id = e.id_ator
+  WHERE e.id_filme = p_id_filme
+  ORDER BY a.nome;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_elenco_adicionar $$
+CREATE PROCEDURE sp_elenco_adicionar(IN p_id_filme INT, IN p_id_ator INT, IN p_papel VARCHAR(150))
+BEGIN
+  INSERT INTO elenco(id_filme, id_ator, papel) VALUES (p_id_filme, p_id_ator, p_papel);
+  SELECT ROW_COUNT() AS linhas;
+END $$
+
+DROP PROCEDURE IF EXISTS sp_elenco_remover $$
+CREATE PROCEDURE sp_elenco_remover(IN p_id_filme INT, IN p_id_ator INT)
+BEGIN
+  DELETE FROM elenco WHERE id_filme = p_id_filme AND id_ator = p_id_ator;
+  SELECT ROW_COUNT() AS linhas;
+END $$
+
+DELIMITER ;
